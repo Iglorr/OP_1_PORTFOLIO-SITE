@@ -2,6 +2,7 @@ const introLabel = document.querySelector(".intro-label");
 const introTitle = document.querySelector("#intro-title");
 const introDescription = document.querySelector(".intro-description");
 const introCaption = document.querySelector(".intro-placeholder figcaption");
+const introImage = document.querySelector(".intro-image");
 const introNext = document.querySelector(".intro-next");
 
 fetch("assets/JSON/Intro.json")
@@ -16,6 +17,13 @@ fetch("assets/JSON/Intro.json")
             introTitle.textContent = card.title;
             introDescription.textContent = card.text;
             introCaption.textContent = card.caption;
+            introImage.hidden = !card.image;
+            introCaption.hidden = Boolean(card.image);
+
+            if (card.image) {
+                introImage.src = card.image;
+                introImage.alt = card.alt;
+            }
         }
 
         showCard();
