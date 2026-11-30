@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/coreApi/coreApi.csproj" />
+  </Folder>
+  <Project Path="OP_1_PORTFOLIO-SITE.UnitTests/OP_1_PORTFOLIO-SITE.UnitTests.csproj" />
+</Solution>

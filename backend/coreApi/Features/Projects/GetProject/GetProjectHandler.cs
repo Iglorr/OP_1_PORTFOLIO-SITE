@@ -11,9 +11,14 @@ public static class GetProjectHandler
         var project = await dbContext.Projects
             .Where(project => project.Id == id)
             .Select(project => new GetProjectResponse(
-                project.Id, project.ProjectName, project.ProjectText,
-                project.ProjectCategory, project.GitHubUrl, project.Date,
-                project.ProjectImage, project.ProjectAltText))
+                project.Id, 
+                project.ProjectName, 
+                project.ProjectText,
+                project.ProjectCategory, 
+                project.GitHubUrl, 
+                project.Date,
+                project.ProjectImage, 
+                project.ProjectAltText))
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
 

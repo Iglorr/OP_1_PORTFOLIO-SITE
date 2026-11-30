@@ -6,6 +6,7 @@ public static class CreateBlogPostEndpoint
     {
         return routeGroupBuilder
             .MapPost("", CreateBlogPostHandler.CreateBlogPostHandle)
+            .RequireAuthorization("CanWrite").Produces(401).Produces(403)
             .WithName("CreateBlogPost")
             .Produces<CreateBlogPostResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem();

@@ -6,6 +6,7 @@ public static class CreateProjectEndpoint
     {
         return routeGroupBuilder
             .MapPost("", CreateProjectHandler.CreateProjectHandle)
+            .RequireAuthorization("CanWrite").Produces(401).Produces(403)
             .WithName("CreateProject")
             .Produces<CreateProjectResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem();

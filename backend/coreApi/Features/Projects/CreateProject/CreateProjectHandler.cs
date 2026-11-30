@@ -6,7 +6,7 @@ namespace CoreApi.Features.Projects.CreateProject;
 public static class CreateProjectHandler
 {
     public static async Task<IResult> CreateProjectHandle(
-        CreateProjectRequest request, PortfolioDBContext dbContext, CancellationToken cancellationToken)
+        CreateProjectRequest request, PortfolioDBContext dbContext)
     {
         var project = new Project
         {
@@ -20,7 +20,7 @@ public static class CreateProjectHandler
         };
 
         dbContext.Projects.Add(project);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.SaveChangesAsync();
 
         var response = new CreateProjectResponse(
             project.Id, project.ProjectName, project.ProjectText,

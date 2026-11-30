@@ -5,3 +5,5 @@
 *.suo
 .env
 .env.*
+/tmp/
+**/TestResults/
