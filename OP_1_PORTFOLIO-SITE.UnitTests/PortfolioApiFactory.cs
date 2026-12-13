@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using CoreApi.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -46,6 +48,26 @@ public class PortfolioApiFactory : WebApplicationFactory<Program>, IAsyncLifetim
         AllowAutoRedirect = false,
         HandleCookies = true
     });
+
+    public async Task<(string Email, string Password)> RegisterAsync(HttpClient client)
+    {
+        string email = $"test-{Guid.NewGuid():N}@example.test";
+        string password = Guid.NewGuid().ToString("N") + "aA1!";
+        var response = await client.PostAsJsonAsync("/api/auth/register", new { email, password });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (email, password);
+    }
+
+    public async Task<HttpClient> SignedInAsync(string role)
+    {
+        var client = NewClient();
+        var account = await RegisterAsync(client);
+        if (role != "Gast")
+            await RoleSetup.AssignAsync(Services, account.Email, role);
+        var response = await client.PostAsJsonAsync("/api/auth/login", new { account.Email, account.Password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return client;
+    }
 
     private PortfolioDBContext CreateContext() => new(new DbContextOptionsBuilder<PortfolioDBContext>()
         .UseSqlServer(connectionString).Options);

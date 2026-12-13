@@ -1,0 +1,104 @@
+.beheer-pagina {
+  max-width: 76rem;
+  margin: 0 auto;
+}
+
+.login-pagina {
+  max-width: 30rem;
+}
+
+.beheer-kolommen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.beheer-pagina fieldset {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 1.25rem;
+  border: 1px solid #2f4832;
+}
+
+.beheer-pagina legend {
+  font-weight: bold;
+}
+
+.beheer-pagina label {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.beheer-pagina input,
+.beheer-pagina textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0.7rem;
+  font: inherit;
+  color: #2f4832;
+  background: #fffdf7;
+  border: 1px solid #2f4832;
+}
+
+.beheer-pagina textarea {
+  resize: vertical;
+}
+
+.beheer-pagina button {
+  padding: 0.65rem 1rem;
+  font: inherit;
+  color: #2f4832;
+  border: 1px solid #2f4832;
+  background: transparent;
+  cursor: pointer;
+}
+
+.beheer-pagina button[type='submit'],
+.beheer-pagina button[aria-pressed='true'] {
+  color: #f7f0df;
+  background: #2f4832;
+}
+
+.beheer-pagina button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.beheer-pagina :focus-visible {
+  outline: 3px solid #2f4832;
+  outline-offset: 3px;
+}
+
+.beheer-acties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.beheer-lijst {
+  padding: 0;
+  list-style: none;
+}
+
+.beheer-lijst li {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid #2f4832;
+  overflow-wrap: anywhere;
+}
+
+.beheer-pagina .foutmelding {
+  color: #8c2020;
+  border-left: 3px solid currentColor;
+  padding: 0.75rem;
+}
+
+@media (max-width: 48rem) {
+  .beheer-kolommen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

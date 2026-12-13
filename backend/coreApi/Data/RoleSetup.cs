@@ -25,7 +25,9 @@ public static class RoleSetup
         using var scope = services.CreateScope();
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var user = await manager.FindByEmailAsync(email)
-            ?? throw new InvalidOperationException("Registreer deze gebruiker eerst via /api/auth/register.");
+            ?? throw new InvalidOperationException(
+                "Registreer deze gebruiker eerst via /api/auth/register.");
+                
         var roles = await manager.GetRolesAsync(user);
         Check(await manager.RemoveFromRolesAsync(user, roles));
         Check(await manager.AddToRoleAsync(user, role));

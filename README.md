@@ -91,14 +91,14 @@ De frontend open je via `frontend/index.html` met Live Server in VS Code, of via
 
 ASP.NET Core Identity bewaart gebruikers en gehashte wachtwoorden via EF Core. `User` erft van `IdentityUser` en `PortfolioDBContext` van `IdentityDbContext<User>`. De migratie `AddIdentity` voegt de Identity-tabellen toe. Het eerdere commando `dotnet ef database update -- --environment Development` past ook deze migratie toe. Bij het starten worden de rollen Gast, Editor en Admin aangemaakt als ze nog ontbreken.
 
-We hebben twee eigen routes, geen standaard `MapIdentityApi`-routes:
+We hebben eigen routes, geen standaard `MapIdentityApi`-routes:
 
 - `POST /api/auth/register`: ontvangt `email` en `password`. `UserManager` maakt het account en geeft altijd de rol Gast. Succes: 201; ongeldige of dubbele registratie: 400.
 - `POST /api/auth/login`: ontvangt `email` en `password`. `SignInManager` controleert de gegevens en geeft bij succes 200 met een HttpOnly-authenticatiecookie. Verkeerde inloggegevens: 401.
 
 Open de routes in Swagger, kies **Try it out** en vul je eigen e-mailadres en wachtwoord in. Het wachtwoord moet minimaal zes tekens bevatten, met een hoofdletter, kleine letter, cijfer en speciaal teken. Gebruik voor Gast, Editor en Admin verschillende accounts. De browser bewaart de cookie na login en stuurt deze bij volgende aanvragen mee. Voor een anonieme controle gebruik je een nieuw privévenster. Wissel van gebruiker door opnieuw in te loggen.
 
-Alle GET-routes zijn publiek. Alleen Editor **of** Admin mag POST, PUT en DELETE gebruiken. Dit staat expliciet in de policy `CanWrite`. Zonder aanmelding geeft een schrijfactie 401; met alleen Gast 403. De API controleert dit voordat de handler wordt uitgevoerd. De registratie-DTO bevat geen rolveld, dus een bezoeker kan zichzelf geen Admin maken.
+De GET-routes voor projecten en blogposts zijn publiek. Alleen Editor **of** Admin mag POST, PUT en DELETE gebruiken. Dit staat expliciet in de policy `CanWrite`. Zonder aanmelding geeft een schrijfactie 401; met alleen Gast 403. De API controleert dit voordat de handler wordt uitgevoerd. De registratie-DTO bevat geen rolveld, dus een bezoeker kan zichzelf geen Admin maken.
 
 ### Lokaal Editor en Admin toekennen
 
@@ -111,9 +111,36 @@ dotnet run --no-build -- --assign-role true --email admin@example.test --role Ad
 
 Dit is een lokaal beheercommando, geen publiek endpoint. Het werkt alleen in Development (standaard via het launch-profiel). `RoleSetup` vervangt de bestaande rol en vernieuwt de security stamp. **Log na een rolwijziging opnieuw in**, omdat de bestaande cookie nog de oude rol bevat. Om iemand terug te zetten gebruik je `--role Gast`. Er staan geen standaardaccounts of wachtwoorden in de repository.
 
-De cookie gebruikt SameSite=Strict. Deze opdracht gebruikt Swagger op dezelfde oorsprong als de API. Voor een latere SPA gebruiken we bij voorkeur dezelfde oorsprong/proxy; een afzonderlijke oorsprong vraagt later een bewuste CORS- en CSRF-inrichting. Die frontend is geen onderdeel van deze opdracht.
+De cookie gebruikt SameSite=Strict. De React-frontend gebruikt lokaal de Vite-proxy, zodat de browser aanvragen op dezelfde oorsprong verstuurt. De cookie is HttpOnly: React leest het wachtwoord of de cookie niet terug.
+
+## React starten en beheren
+
+Start de API vanuit `backend/coreApi` met `dotnet run --launch-profile http`. Start daarnaast vanuit `react_frontend`:
+
+```powershell
+npm install
+npm run dev
+```
+
+Open het adres dat Vite toont en klik op **Inloggen**. Gebruik een bestaand Identity-account of maak via **Registreren** een Gast-account aan. Rollen toekennen gaat met het lokale commando hierboven. Admin en Editor kunnen op **Beheer** projecten en blogs toevoegen, wijzigen en verwijderen. Gast krijgt een melding dat beheerrechten ontbreken.
+
+De projecten- en blogpagina halen hun inhoud uit de API. De projecten hebben twee filters: Personal en School. Nogmaals klikken op het actieve filter toont alles. Elk project en iedere blog heeft een eigen detailpagina. Blogbronnen zijn uitklapbaar. Nieuwe database-inhoud wordt bij het openen van de pagina opgehaald; er is geen kopie van de oude JSON-lijst nodig.
+
+Het contactformulier valideert voornaam, achternaam, e-mailadres en bericht. Bij geldige invoer maakt het een `mailto`-link met de ingevulde gegevens. De bezoeker verstuurt het bericht zelf vanuit een mailprogramma; de API verstuurt geen e-mail. Het woord van de dag komt via `fetch` uit `https://wordoftheday.freeapi.me/`, met laadstatus, foutmelding en een knop om opnieuw op te halen.
+
+`Login.jsx` verstuurt het inlogformulier. `App.jsx` onthoudt de aangemelde gebruiker. `Beheer.jsx` toont de beheeronderdelen; `ProjectBeheer.jsx` en `BlogBeheer.jsx` bevatten de formulieren. `api.js` verstuurt de aanvragen en verwerkt foutmeldingen.
+
+Twee extra API-routes ondersteunen dit: `GET /api/auth/me` geeft het e-mailadres en de rollen van de aangemelde gebruiker; `POST /api/auth/logout` verwijdert de cookie. Beide vereisen een aanmelding. Na herladen controleert React de cookie opnieuw via `/me`.
+
+De Vite-proxy stuurt `/api` lokaal naar `http://localhost:5229`. Herstart Vite na een wijziging in `vite.config.js`. Deze proxy geldt voor `npm run dev`; bij publiceren moet `/api` ook naar de backend worden doorgestuurd. De bestaande GitHub Pages-workflow publiceert nog de oude `frontend`-map. GitHub Pages kan de .NET-API en SQL Server niet draaien; de React-versie wordt met deze wijziging nog niet online gepubliceerd.
+
+Controleer de React-code vanuit `react_frontend` met `npm run lint` en `npm run build`. De build staat daarna in `dist`. Gebruik voor lokaal testen met de API `npm run dev`.
+
+Een snelle browsercontrole: open Home en wissel de introkaart; filter de projecten en open een detailpagina; lees een blog en klap de bronnen open; probeer het contactformulier eerst leeg en daarna ingevuld; bekijk het woord van de dag. Log daarna als Admin of Editor in, voeg een project/blog toe, wijzig het en controleer de publieke pagina. Verwijder alleen je eigen testitems. Log uit en controleer dat `/beheer` weer naar inloggen stuurt.
 
 ## Tests uitvoeren
+
+De tests zijn verdeeld over `AuthTests.cs` (accounts en rollen), `ProjectTests.cs` (projecten) en `BlogpostTests.cs` (blogposts). `PortfolioApiFactory.cs` regelt de gedeelde voorbereiding, zoals de testserver, tijdelijke database en testaccounts. Iedere testklasse krijgt een eigen testdatabase.
 
 `Portfolio.slnx` bevat de API en het afzonderlijke xUnit-project `OP_1_PORTFOLIO-SITE.UnitTests`. Ondanks de bestaande mapnaam zijn dit **HTTP-integratietests**: requests lopen via `WebApplicationFactory` door de echte routes, validatie, Identity, handlers en EF Core naar SQL Server.
 

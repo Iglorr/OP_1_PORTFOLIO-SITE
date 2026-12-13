@@ -1,0 +1,263 @@
+.pagina {
+  width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+}
+
+.pagina-kop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #2f4832;
+}
+
+.pagina-kop h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.filter-knoppen {
+  display: flex;
+  gap: 0.75rem;
+}
+
+button, .knop {
+  display: inline-block;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  border: 1px solid #2f4832;
+  background: transparent;
+  color: #2f4832;
+  cursor: pointer;
+}
+
+button:hover, .knop:hover {
+  background: rgb(47 72 50 / 8%);
+}
+
+.knop, button[aria-pressed='true'] {
+  color: #f7f0df;
+  background: #2f4832;
+}
+
+.knop:hover {
+  background: #405c43;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.tekst-link, .blog-bronnen a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.bovenregel, .project-categorie {
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+}
+
+.kaart-samenvatting {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.detail-pagina {
+  max-width: 55rem;
+}
+
+.detail-pagina h2 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.detail-pagina article {
+  margin-block: 2.5rem;
+}
+
+.lange-tekst {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+  margin-block: 2rem;
+}
+
+.project-afbeelding {
+  display: block;
+  width: 100%;
+  max-height: 30rem;
+  object-fit: contain;
+  background: rgb(47 72 50 / 4%);
+}
+
+.afbeelding-leeg {
+  display: grid;
+  place-items: center;
+  min-height: 10rem;
+  padding: 1.5rem;
+  border: 1px dashed #7b846b;
+  text-align: center;
+}
+
+.blog-lijst {
+  list-style: none;
+  padding: 0;
+  margin-block: 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem;
+}
+
+.blog-lijst article {
+  height: 100%;
+  padding: 2rem;
+  border: 1px solid #2f4832;
+}
+
+.blog-lijst h3 {
+  font-size: 1.6rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.blog-bronnen {
+  border-block: 1px solid #2f4832;
+  padding: 1rem 0;
+}
+
+.blog-bronnen summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.blog-bronnen li {
+  margin-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.home-links {
+  margin-top: 4rem;
+}
+
+.home-link-kaarten {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.home-link-kaarten > a {
+  padding: 1.5rem;
+  border-top: 2px solid #2f4832;
+}
+
+.home-link-kaarten > a:hover {
+  background: rgb(47 72 50 / 5%);
+}
+
+.contact-pagina {
+  max-width: 48rem;
+}
+
+.contact-formulier {
+  margin-block: 2rem;
+}
+
+.contact-formulier label {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.contact-formulier input, .contact-formulier textarea {
+  width: 100%;
+  padding: 0.8rem;
+  font: inherit;
+  border: 1px solid #2f4832;
+  background: #fffdf7;
+  color: #2f4832;
+}
+
+.contact-formulier textarea {
+  resize: vertical;
+}
+
+.contact-formulier [aria-invalid='true'] {
+  border: 2px solid #8c2020;
+}
+
+.contact-namen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.veld-fout {
+  color: #8c2020;
+  min-height: 1.5rem;
+  margin-block: 0.3rem 1rem;
+}
+
+.foutblok {
+  margin-block: 2rem;
+  padding: 1.5rem;
+  border-left: 3px solid #8c2020;
+  background: rgb(140 32 32 / 4%);
+}
+
+.woord-pagina {
+  max-width: 50rem;
+  text-align: center;
+}
+
+.woord-kaart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 20rem;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  margin-block: 2rem;
+  border: 2px solid #2f4832;
+}
+
+.woord-kaart h3 {
+  font-size: clamp(2rem, 7vw, 4rem);
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.woord-kaart blockquote {
+  margin: 1rem 0;
+  font-style: italic;
+}
+
+.skip-link {
+  position: absolute;
+  top: -10rem;
+  left: 1rem;
+  padding: 1rem;
+  background: #2f4832;
+  color: #f7f0df;
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+@media (max-width: 42rem) {
+  .home-link-kaarten, .contact-namen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .contact-namen {
+    gap: 0;
+  }
+}
