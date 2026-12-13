@@ -111,7 +111,7 @@ dotnet run --no-build -- --assign-role true --email admin@example.test --role Ad
 
 Dit is een lokaal beheercommando, geen publiek endpoint. Het werkt alleen in Development (standaard via het launch-profiel). `RoleSetup` vervangt de bestaande rol en vernieuwt de security stamp. **Log na een rolwijziging opnieuw in**, omdat de bestaande cookie nog de oude rol bevat. Om iemand terug te zetten gebruik je `--role Gast`. Er staan geen standaardaccounts of wachtwoorden in de repository.
 
-De cookie gebruikt SameSite=Strict. De React-frontend gebruikt lokaal de Vite-proxy, zodat de browser aanvragen op dezelfde oorsprong verstuurt. De cookie is HttpOnly: React leest het wachtwoord of de cookie niet terug.
+De aanmelding gebruikt een Identity-cookie. Hieronder staat hoe deze lokaal werkt en wat vóór deployment nog nodig is.
 
 ## React starten en beheren
 
@@ -137,6 +137,30 @@ De Vite-proxy stuurt `/api` lokaal naar `http://localhost:5229`. Herstart Vite n
 Controleer de React-code vanuit `react_frontend` met `npm run lint` en `npm run build`. De build staat daarna in `dist`. Gebruik voor lokaal testen met de API `npm run dev`.
 
 Een snelle browsercontrole: open Home en wissel de introkaart; filter de projecten en open een detailpagina; lees een blog en klap de bronnen open; probeer het contactformulier eerst leeg en daarna ingevuld; bekijk het woord van de dag. Log daarna als Admin of Editor in, voeg een project/blog toe, wijzig het en controleer de publieke pagina. Verwijder alleen je eigen testitems. Log uit en controleer dat `/beheer` weer naar inloggen stuurt.
+
+## Cookies en CSRF (opdracht 5)
+
+### Hoe het nu lokaal werkt
+
+Na een geslaagde login geeft Identity de browser de cookie `Portfolio.Auth`. Bij volgende API-aanvragen stuurt de browser deze mee. De API herkent daarmee de gebruiker en controleert bij schrijfacties de rol via `CanWrite`. Na verversen vraagt React via `/api/auth/me` de gebruiker en rollen opnieuw op. Uitloggen verwijdert de cookie.
+
+In `Program.cs` staat `HttpOnly = true`: JavaScript kan de inlogcookie niet uitlezen. `SameSite = Strict` beperkt het meesturen van de cookie bij aanvragen vanuit een andere site. Het wachtwoord wordt alleen bij registratie en login verstuurd; we bewaren geen wachtwoorden of inlogtokens in `localStorage` of `sessionStorage`.
+
+React roept relatieve `/api`-adressen aan met `credentials: 'same-origin'`. De Vite-proxy stuurt die aanvragen door naar de backend op poort 5229. Voor de browser blijven ze op dezelfde oorsprong als de frontend: hetzelfde schema, dezelfde host en dezelfde poort. Daarom is lokaal geen aparte CORS-configuratie nodig.
+
+### Wat CSRF betekent
+
+Bij CSRF probeert een andere website de browser van een ingelogde gebruiker ongewenst een actie te laten uitvoeren. Omdat de browser cookies automatisch kan meesturen, is alleen controleren of iemand is ingelogd niet genoeg. `HttpOnly` voorkomt het uitlezen van de cookie, maar voorkomt zo'n aanvraag niet. `SameSite=Strict` beperkt dit risico, maar vervangt geen volledige CSRF-aanpak.
+
+Onze eigen JSON-endpoints controleren momenteel geen antiforgery-token. Vóór deployment voegen we die controle toe aan acties die gegevens of de aanmelding veranderen. React haalt dan een antiforgery-token op en stuurt het mee in een afgesproken header. De API controleert het vóór uitvoering en weigert een ontbrekend of ongeldig token. Dit token is iets anders dan de inlogcookie. Zie [Microsoft Learn: CSRF-beveiliging](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
+
+### Controleren vóór deployment
+
+- Gebruik HTTPS voor frontend en API. Stel voor de inlogcookie `SecurePolicy = CookieSecurePolicy.Always` in en behoud `HttpOnly`. Dit wordt nu nog niet expliciet ingesteld; lokaal gebruiken we het HTTP-profiel.
+- Houd frontend en API bij voorkeur op dezelfde oorsprong met een reverse proxy voor `/api`. De Vite-proxy werkt alleen tijdens lokaal ontwikkelen.
+- Gebruik bij aparte oorsprongen `credentials: 'include'` en sta in CORS alleen de exacte frontend-oorsprong toe, met credentials. Een wildcard `*` kan niet samen met credentials. CORS vervangt geen CSRF-beveiliging. Zie [Microsoft Learn: CORS](https://learn.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-10.0).
+- Controleer of de hosting ook cross-site is. Alleen dan kan `SameSite=None` nodig zijn; daarbij is `Secure` verplicht. Een andere poort of subdomein betekent niet automatisch een andere site. Zie [Microsoft Learn: SameSite-cookies](https://learn.microsoft.com/en-us/aspnet/core/security/samesite?view=aspnetcore-10.0).
+- Test de cookie-instellingen, login, herladen, logout en rollen op de uiteindelijke adressen. Controleer ook dat een schrijfactie met een ontbrekend of ongeldig antiforgery-token wordt geweigerd.
 
 ## Tests uitvoeren
 
