@@ -124,7 +124,7 @@ npm run dev
 
 Open het adres dat Vite toont en klik op **Inloggen**. Gebruik een bestaand Identity-account of maak via **Registreren** een Gast-account aan. Rollen toekennen gaat met het lokale commando hierboven. Admin en Editor kunnen op **Beheer** projecten en blogs toevoegen, wijzigen en verwijderen. Gast krijgt een melding dat beheerrechten ontbreken.
 
-De projecten- en blogpagina halen hun inhoud uit de API. De projecten hebben twee filters: Personal en School. Nogmaals klikken op het actieve filter toont alles. Elk project en iedere blog heeft een eigen detailpagina. Blogbronnen zijn uitklapbaar. Nieuwe database-inhoud wordt bij het openen van de pagina opgehaald; er is geen kopie van de oude JSON-lijst nodig.
+De projecten- en blogpagina halen hun inhoud uit de API. De projecten hebben twee filters: Personal en School. De pagina begint met Personal; de knoppen wisselen tussen de twee categorieën. Gebruik in de database precies `personal` of `school` als categorie. Elk project en iedere blog heeft een eigen detailpagina. Blogbronnen zijn uitklapbaar. Nieuwe database-inhoud wordt bij het openen van de pagina opgehaald; er is geen kopie van de oude JSON-lijst nodig.
 
 Het contactformulier valideert voornaam, achternaam, e-mailadres en bericht. Bij geldige invoer maakt het een `mailto`-link met de ingevulde gegevens. De bezoeker verstuurt het bericht zelf vanuit een mailprogramma; de API verstuurt geen e-mail. Het woord van de dag komt via `fetch` uit `https://wordoftheday.freeapi.me/`, met laadstatus, foutmelding en een knop om opnieuw op te halen.
 
