@@ -1,5 +1,3 @@
-using CoreApi.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace CoreApi.Features.Projects.UpdateProject;
 
@@ -7,10 +5,9 @@ public static class UpdateProjectHandler
 {
     public static async Task<IResult> UpdateProjectHandle(
         int id, UpdateProjectRequest request,
-        PortfolioDBContext dbContext, CancellationToken cancellationToken)
+        IProjectRepository repository, CancellationToken cancellationToken)
     {
-        var project = await dbContext.Projects
-            .FirstOrDefaultAsync(project => project.Id == id, cancellationToken);
+        var project = await repository.GetByIdAsync(id, cancellationToken);
 
         if (project is null)
         {
@@ -24,7 +21,7 @@ public static class UpdateProjectHandler
         project.ProjectImage = request.Image;
         project.ProjectAltText = request.AltText;
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await repository.UpdateAsync(project, cancellationToken);
 
         return TypedResults.NoContent();
     }

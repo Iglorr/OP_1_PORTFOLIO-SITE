@@ -1,23 +1,19 @@
-using CoreApi.Data;
-using Microsoft.EntityFrameworkCore;
 
 namespace CoreApi.Features.Projects.DeleteProject;
 
 public static class DeleteProjectHandler
 {
     public static async Task<IResult> DeleteProjectHandle(
-        int id, PortfolioDBContext dbContext, CancellationToken cancellationToken)
+        int id, IProjectRepository repository, CancellationToken cancellationToken)
     {
-        var project = await dbContext.Projects
-            .FirstOrDefaultAsync(project => project.Id == id, cancellationToken);
+        var project = await repository.GetByIdAsync(id, cancellationToken);
 
         if (project is null)
         {
             return TypedResults.NotFound();
         }
 
-        dbContext.Projects.Remove(project);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await repository.DeleteAsync(project, cancellationToken);
 
         return TypedResults.NoContent();
     }

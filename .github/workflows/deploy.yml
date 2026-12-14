@@ -1,0 +1,46 @@
+name: Portfolio testen en deployen
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository ophalen
+        uses: actions/checkout@v4
+
+      - name: .NET installeren
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Backendtests uitvoeren
+        run: dotnet test Portfolio.slnx --configuration Release
+
+        
+  frontend-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository ophalen
+        uses: actions/checkout@v4
+
+      - name: Node installeren
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies installeren
+        working-directory: react_frontend
+        run: npm ci
+
+      - name: React bouwen
+        working-directory: react_frontend
+        run: npm run build

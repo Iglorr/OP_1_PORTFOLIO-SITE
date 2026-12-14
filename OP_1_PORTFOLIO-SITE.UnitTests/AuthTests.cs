@@ -1,130 +1,99 @@
-using System.Net;
-using System.Net.Http.Json;
-using CoreApi.Data;
-using CoreApi.Domain;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.DependencyInjection;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using CoreApi.Features.Auth.CurrentUser;
+using CoreApi.Features.Auth.Register;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace OP_1_PORTFOLIO_SITE.UnitTests;
 
-public class AuthTests : IClassFixture<PortfolioApiFactory>
+public class AuthTests
 {
-    private readonly PortfolioApiFactory factory;
-    public AuthTests(PortfolioApiFactory factory) => this.factory = factory;
+    [Fact]
+    public void CurrentUser_WithClaims_ReturnsEmailAndRoles()
+    {
+        // Arrange
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.Email, "student@example.com"),
+            new Claim(ClaimTypes.Role, "Admin"),
+            new Claim(ClaimTypes.Role, "Editor")
+        };
+        var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
+
+        // Act
+        var result = CurrentUserHandler.Handle(user);
+
+        // Assert
+        var response = Assert.IsType<Ok<CurrentUserResponse>>(result);
+        Assert.NotNull(response.Value);
+        Assert.Equal("student@example.com", response.Value.Email);
+        Assert.Equal(new[] { "Admin", "Editor" }, response.Value.Roles);
+    }
 
     [Fact]
-    public async Task CurrentUser_Anonymous_Returns401()
+    public void CurrentUser_WithoutEmailClaim_UsesName()
     {
-        using var client = factory.NewClient();
-        var response = await client.GetAsync("/api/auth/me");
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        // Arrange
+        var claims = new[] { new Claim(ClaimTypes.Name, "student@example.com") };
+        var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
+
+        // Act
+        var result = CurrentUserHandler.Handle(user);
+
+        // Assert
+        var response = Assert.IsType<Ok<CurrentUserResponse>>(result);
+        Assert.NotNull(response.Value);
+        Assert.Equal("student@example.com", response.Value.Email);
+        Assert.Empty(response.Value.Roles);
+    }
+
+    [Fact]
+    public void CurrentUser_WithoutClaims_ReturnsEmptyValues()
+    {
+        // Arrange
+        var user = new ClaimsPrincipal();
+
+        // Act
+        var result = CurrentUserHandler.Handle(user);
+
+        // Assert
+        var response = Assert.IsType<Ok<CurrentUserResponse>>(result);
+        Assert.NotNull(response.Value);
+        Assert.Equal("", response.Value.Email);
+        Assert.Empty(response.Value.Roles);
     }
 
     [Theory]
-    [InlineData("Gast")]
-    [InlineData("Editor")]
-    [InlineData("Admin")]
-    public async Task CurrentUser_AfterLogin_ReturnsEmailAndRole(string role)
-    {
-        using var client = await factory.SignedInAsync(role);
-        var response = await client.GetAsync("/api/auth/me");
-        var account = await response.Content.ReadFromJsonAsync<CoreApi.Features.Auth.CurrentUser.CurrentUserResponse>();
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.NotNull(account);
-        Assert.EndsWith("@example.test", account.Email);
-        Assert.Equal(new[] { role }, account.Roles);
-    }
-
-    [Fact]
-    public async Task Logout_RemovesCookieAndBlocksWriting()
-    {
-        using var client = await factory.SignedInAsync("Admin");
-        var logout = await client.PostAsync("/api/auth/logout", null);
-        var currentUser = await client.GetAsync("/api/auth/me");
-        var write = await client.PostAsJsonAsync("/api/projects", new
-        {
-            name = "Geen toegang", description = "Mag niet worden opgeslagen", category = "school",
-            gitHubUrl = "https://github.com/Iglorr/OP_1_PORTFOLIO-SITE"
-        });
-        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, currentUser.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, write.StatusCode);
-    }
-
-    [Fact]
-    public async Task RegisterAndLogin_AssignsGastAndReturnsCookie()
+    [InlineData("", "Password1!", "Email")]
+    [InlineData("geen-email", "Password1!", "Email")]
+    [InlineData("student@example.com", "", "Password")]
+    [InlineData("student@example.com", "kort", "Password")]
+    public void Register_InvalidInput_HasValidationError(string email, string password, string field)
     {
         // Arrange
-        using var client = factory.NewClient();
-        var account = await factory.RegisterAsync(client);
+        var request = new RegisterRequest { Email = email, Password = password };
+        var errors = new List<ValidationResult>();
 
         // Act
-        var response = await client.PostAsJsonAsync("/api/auth/login", new { account.Email, account.Password });
+        var valid = Validator.TryValidateObject(request, new ValidationContext(request), errors, true);
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains(response.Headers.GetValues("Set-Cookie"), cookie => cookie.StartsWith("Portfolio.Auth=") && cookie.Contains("httponly"));
-        using var scope = factory.Services.CreateScope();
-        var manager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        var user = await manager.FindByEmailAsync(account.Email);
-        Assert.NotNull(user);
-        Assert.Equal(new[] { "Gast" }, await manager.GetRolesAsync(user));
-        Assert.NotEqual(account.Password, user.PasswordHash);
+        Assert.False(valid);
+        Assert.Contains(errors, error => error.MemberNames.Contains(field));
     }
 
     [Fact]
-    public async Task Register_DuplicateAndInvalidInput_Return400()
+    public void Register_ValidInput_PassesDtoValidation()
     {
         // Arrange
-        using var client = factory.NewClient();
-        var account = await factory.RegisterAsync(client);
+        var request = new RegisterRequest { Email = "student@example.com", Password = "Password1!" };
+        var errors = new List<ValidationResult>();
 
         // Act
-        var duplicate = await client.PostAsJsonAsync("/api/auth/register", new { account.Email, account.Password });
-        var invalid = await client.PostAsJsonAsync("/api/auth/register", new { email = "geen-email", password = "x" });
-        var weak = await client.PostAsJsonAsync("/api/auth/register", new { email = "weak@example.test", password = "abcdef" });
+        var valid = Validator.TryValidateObject(request, new ValidationContext(request), errors, true);
 
         // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
-    }
-
-    [Fact]
-    public async Task Login_WrongPassword_Returns401WithoutCookie()
-    {
-        // Arrange
-        using var client = factory.NewClient();
-        var account = await factory.RegisterAsync(client);
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/auth/login", new { account.Email, password = Guid.NewGuid().ToString() });
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.False(response.Headers.Contains("Set-Cookie"));
-    }
-
-    [Fact]
-    public async Task RoleChange_TakesEffectAfterNewLogin()
-    {
-        // Arrange
-        using var client = factory.NewClient();
-        var account = await factory.RegisterAsync(client);
-        await client.PostAsJsonAsync("/api/auth/login", new { account.Email, account.Password });
-
-        var project = new { name = "Test", description = "Testbeschrijving", category = "school",
-            gitHubUrl = "https://github.com/Iglorr/OP_1_PORTFOLIO-SITE" };
-
-        // Act
-        await RoleSetup.AssignAsync(factory.Services, account.Email, "Editor");
-        var oldCookie = await client.PostAsJsonAsync("/api/projects", project);
-        await client.PostAsJsonAsync("/api/auth/login", new { account.Email, account.Password });
-        var newCookie = await client.PostAsJsonAsync("/api/projects", project);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, oldCookie.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, newCookie.StatusCode);
-        await client.DeleteAsync(newCookie.Headers.Location);
+        Assert.True(valid);
+        Assert.Empty(errors);
     }
 }

@@ -1,27 +1,22 @@
-using CoreApi.Data;
-using Microsoft.EntityFrameworkCore;
-
 namespace CoreApi.Features.Projects.GetProject;
 
 public static class GetProjectHandler
 {
     public static async Task<IResult> GetProjectHandle(
-        int id, PortfolioDBContext dbContext, CancellationToken cancellationToken)
+        int id, IProjectRepository repository, CancellationToken cancellationToken)
     {
-        var project = await dbContext.Projects
-            .Where(project => project.Id == id)
-            .Select(project => new GetProjectResponse(
-                project.Id, 
-                project.ProjectName, 
-                project.ProjectText,
-                project.ProjectCategory, 
-                project.GitHubUrl, 
-                project.Date,
-                project.ProjectImage, 
-                project.ProjectAltText))
-            .AsNoTracking()
-            .FirstOrDefaultAsync(cancellationToken);
+        var project = await repository.GetByIdAsync(id, cancellationToken);
 
-        return project is null ? TypedResults.NotFound() : TypedResults.Ok(project);
+        if (project is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var response = new GetProjectResponse(
+            project.Id, project.ProjectName, project.ProjectText,
+            project.ProjectCategory, project.GitHubUrl, project.Date,
+            project.ProjectImage, project.ProjectAltText);
+
+        return TypedResults.Ok(response);
     }
 }

@@ -1,4 +1,3 @@
-using CoreApi.Data;
 using CoreApi.Domain;
 
 namespace CoreApi.Features.Projects.CreateProject;
@@ -6,7 +5,7 @@ namespace CoreApi.Features.Projects.CreateProject;
 public static class CreateProjectHandler
 {
     public static async Task<IResult> CreateProjectHandle(
-        CreateProjectRequest request, PortfolioDBContext dbContext)
+        CreateProjectRequest request, IProjectRepository repository)
     {
         var project = new Project
         {
@@ -19,8 +18,7 @@ public static class CreateProjectHandler
             ProjectAltText = request.AltText
         };
 
-        dbContext.Projects.Add(project);
-        await dbContext.SaveChangesAsync();
+        await repository.AddAsync(project);
 
         var response = new CreateProjectResponse(
             project.Id, project.ProjectName, project.ProjectText,

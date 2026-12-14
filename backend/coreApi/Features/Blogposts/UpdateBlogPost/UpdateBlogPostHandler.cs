@@ -1,5 +1,3 @@
-using CoreApi.Data;
-using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
 namespace CoreApi.Features.Blogposts.UpdateBlogPost;
@@ -8,10 +6,9 @@ public static class UpdateBlogPostHandler
 {
     public static async Task<IResult> UpdateBlogPostHandle(
         int id, UpdateBlogPostRequest request,
-        PortfolioDBContext dbContext, CancellationToken cancellationToken)
+        IBlogpostRepository repository, CancellationToken cancellationToken)
     {
-        var blogpost = await dbContext.Blogposts
-            .FirstOrDefaultAsync(blogpost => blogpost.Id == id, cancellationToken);
+        var blogpost = await repository.GetByIdAsync(id, cancellationToken);
 
         if (blogpost is null)
         {
@@ -23,7 +20,7 @@ public static class UpdateBlogPostHandler
         blogpost.BronnenJson = JsonSerializer.Serialize(
             request.Sources, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await repository.UpdateAsync(blogpost, cancellationToken);
 
         return TypedResults.NoContent();
     }

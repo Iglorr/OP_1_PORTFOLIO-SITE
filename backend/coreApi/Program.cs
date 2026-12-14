@@ -12,6 +12,9 @@ builder.Services.AddDbContext<PortfolioDBContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("PortfolioDB")));
 
+builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+builder.Services.AddScoped<IBlogpostRepository, BlogpostRepository>();
+
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

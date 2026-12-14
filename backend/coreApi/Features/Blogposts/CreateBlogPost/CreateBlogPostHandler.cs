@@ -1,4 +1,3 @@
-using CoreApi.Data;
 using CoreApi.Domain;
 using System.Text.Json;
 
@@ -8,7 +7,7 @@ public static class CreateBlogPostHandler
 {
     public static async Task<IResult> CreateBlogPostHandle(
         CreateBlogPostRequest request,
-        PortfolioDBContext dbContext,
+        IBlogpostRepository repository,
         CancellationToken cancellationToken)
     {
         var blogpost = new Blogpost
@@ -21,9 +20,7 @@ public static class CreateBlogPostHandler
                 new JsonSerializerOptions(JsonSerializerDefaults.Web))
         };
 
-        dbContext.Blogposts.Add(blogpost);
-
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await repository.AddAsync(blogpost, cancellationToken);
 
         var response = new CreateBlogPostResponse(
             blogpost.Id,

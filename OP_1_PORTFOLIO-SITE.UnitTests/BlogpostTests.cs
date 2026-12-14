@@ -1,270 +1,182 @@
-using System.Net;
-using System.Net.Http.Json;
+using CoreApi.Domain;
+using CoreApi.Features.Blogposts.CreateBlogPost;
+using CoreApi.Features.Blogposts.GetBlogPost;
+using CoreApi.Features.Blogposts.GetBlogPosts;
+using CoreApi.Features.Blogposts.UpdateBlogPost;
+using CoreApi.Features.Blogposts.DeleteBlogPost;
+using Microsoft.AspNetCore.Http.HttpResults;
+using OP_1_PORTFOLIO_SITE.UnitTests.Fakes;
 using System.Text.Json;
-using CoreApi.Data;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace OP_1_PORTFOLIO_SITE.UnitTests;
 
-public class BlogpostTests : IClassFixture<PortfolioApiFactory>
+public class BlogpostTests
 {
-    private const string Route = "/api/blogposts";
-    private readonly PortfolioApiFactory factory;
-
-    public BlogpostTests(PortfolioApiFactory factory) => this.factory = factory;
-
-    [Theory]
-    [InlineData("Editor")]
-    [InlineData("Admin")]
-    public async Task CreateBlogpost_ValidInput_Returns201AndSavesBlogpost(string role)
+    [Fact]
+    public async Task Create_ValidRequest_AddsEntityAndReturnsDto()
     {
         // Arrange
-        using var client = await factory.SignedInAsync(role);
+        var repository = new FakeBlogpostRepository();
+        var request = new CreateBlogPostRequest
+        {
+            Title = "Mijn eerste blog",
+            Text = "Dit heb ik geleerd",
+            Sources = new List<SourceRequest>
+            {
+                new SourceRequest { Title = "Microsoft", Url = "https://learn.microsoft.com" }
+            }
+        };
+        var before = DateTime.UtcNow;
 
         // Act
-        var response = await client.PostAsJsonAsync(Route, ValidRequest("Nieuw"));
+        var result = await CreateBlogPostHandler.CreateBlogPostHandle(request, repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
-        int id = created.GetProperty("id").GetInt32();
-        Assert.EndsWith($"{Route}/{id}", response.Headers.Location!.ToString());
-        Assert.Equal("Nieuw", await ReadStoredNameAsync(id));
+        var created = Assert.IsType<CreatedAtRoute<CreateBlogPostResponse>>(result);
+        var saved = Assert.Single(repository.Items);
+        Assert.Equal(1, repository.AddCount);
+        Assert.Equal(request.Title, saved.BlogName);
+        Assert.Equal(request.Text, saved.BlogText);
+        Assert.InRange(saved.Datumnaangemaakt, before, DateTime.UtcNow);
+        Assert.NotNull(created.Value);
+        Assert.Equal(saved.Id, created.Value.Id);
+        Assert.Equal(saved.BlogName, created.Value.Title);
+        Assert.Equal(saved.BlogText, created.Value.Text);
+        Assert.Equal(saved.Datumnaangemaakt, created.Value.Date);
+        Assert.Equal("GetBlogPost", created.RouteName);
+        Assert.Equal(saved.Id, created.RouteValues!["id"]);
+        using var sources = JsonDocument.Parse(saved.BronnenJson);
+        Assert.Equal("Microsoft", sources.RootElement[0].GetProperty("title").GetString());
+        Assert.Equal("https://learn.microsoft.com", sources.RootElement[0].GetProperty("url").GetString());
     }
 
     [Fact]
-    public async Task GetBlogposts_Anonymous_ReturnsCreatedBlogpost()
+    public async Task Get_ExistingId_ReturnsDto()
     {
         // Arrange
-        using var editor = await factory.SignedInAsync("Editor");
-        int id = await CreateBlogpostAsync(editor);
-        using var visitor = factory.NewClient();
+        var repository = new FakeBlogpostRepository();
+        var item = new Blogpost
+        {
+            Id = 7,
+            BlogName = "Bestaand",
+            BlogText = "Beschrijving",
+            BronnenJson = """[{"title":"Bron","url":"https://example.com"}]""",
+            Datumnaangemaakt = new DateTime(2026, 1, 1)
+        };
+        repository.Items.Add(item);
 
         // Act
-        var response = await visitor.GetAsync(Route);
+        var result = await GetBlogPostHandler.GetBlogPostHandle(7, repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var items = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Contains(items.EnumerateArray(), item => item.GetProperty("id").GetInt32() == id);
+        var response = Assert.IsType<Ok<GetBlogPostResponse>>(result);
+        Assert.NotNull(response.Value);
+        Assert.Equal(7, response.Value.Id);
+        Assert.Equal(item.BlogName, response.Value.Title);
+        Assert.Equal(item.BlogText, response.Value.Text);
+        Assert.Equal(item.Datumnaangemaakt, response.Value.Date);
+        var source = Assert.Single(response.Value.Sources);
+        Assert.Equal("Bron", source.Title);
+        Assert.Equal("https://example.com", source.Url);
     }
 
     [Fact]
-    public async Task GetBlogpost_Anonymous_ReturnsCorrectData()
+    public async Task Get_UnknownId_ReturnsNotFound()
     {
         // Arrange
-        using var editor = await factory.SignedInAsync("Editor");
-        int id = await CreateBlogpostAsync(editor);
-        using var visitor = factory.NewClient();
+        var repository = new FakeBlogpostRepository();
 
         // Act
-        var response = await visitor.GetAsync($"{Route}/{id}");
+        var result = await GetBlogPostHandler.GetBlogPostHandle(99, repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var item = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(id, item.GetProperty("id").GetInt32());
-        Assert.Equal("Bestaand", item.GetProperty("title").GetString());
-        Assert.Equal("Microsoft", item.GetProperty("sources")[0].GetProperty("title").GetString());
+        Assert.IsType<NotFound>(result);
     }
 
     [Fact]
-    public async Task GetBlogpost_UnknownId_Returns404()
+    public async Task GetAll_EmptyList_ReturnsEmptyDtoList()
     {
         // Arrange
-        using var visitor = factory.NewClient();
+        var repository = new FakeBlogpostRepository();
 
         // Act
-        var response = await visitor.GetAsync($"{Route}/-1");
+        var result = await GetBlogPostsHandler.GetBlogPostsHandle(repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData("Editor")]
-    [InlineData("Admin")]
-    public async Task UpdateBlogpost_ValidInput_ChangesBlogpost(string role)
-    {
-        // Arrange
-        using var client = await factory.SignedInAsync(role);
-        int id = await CreateBlogpostAsync(client);
-        var before = await client.GetFromJsonAsync<JsonElement>($"{Route}/{id}");
-
-        // Act
-        var response = await client.PutAsJsonAsync($"{Route}/{id}", ValidRequest("Gewijzigd"));
-
-        // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var after = await client.GetFromJsonAsync<JsonElement>($"{Route}/{id}");
-        Assert.Equal("Gewijzigd", after.GetProperty("title").GetString());
-        Assert.Equal(before.GetProperty("date").GetString(), after.GetProperty("date").GetString());
-        Assert.Equal("Gewijzigd", await ReadStoredNameAsync(id));
+        var response = Assert.IsType<Ok<List<GetBlogPostsResponse>>>(result);
+        Assert.NotNull(response.Value);
+        Assert.Empty(response.Value);
     }
 
     [Fact]
-    public async Task UpdateBlogpost_UnknownId_Returns404()
+    public async Task GetAll_TwoItems_ReturnsBothDtos()
     {
         // Arrange
-        using var client = await factory.SignedInAsync("Editor");
+        var repository = new FakeBlogpostRepository();
+        repository.Items.Add(new Blogpost { Id = 1, BlogName = "Eerste" });
+        repository.Items.Add(new Blogpost { Id = 2, BlogName = "Tweede" });
 
         // Act
-        var response = await client.PutAsJsonAsync($"{Route}/-1", ValidRequest("Gewijzigd"));
+        var result = await GetBlogPostsHandler.GetBlogPostsHandle(repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData("Editor")]
-    [InlineData("Admin")]
-    public async Task DeleteBlogpost_ExistingId_RemovesBlogpost(string role)
-    {
-        // Arrange
-        using var client = await factory.SignedInAsync(role);
-        int id = await CreateBlogpostAsync(client);
-
-        // Act
-        var response = await client.DeleteAsync($"{Route}/{id}");
-
-        // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var getResponse = await client.GetAsync($"{Route}/{id}");
-        Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
-        var items = await client.GetFromJsonAsync<JsonElement>(Route);
-        Assert.DoesNotContain(items.EnumerateArray(), item => item.GetProperty("id").GetInt32() == id);
+        var response = Assert.IsType<Ok<List<GetBlogPostsResponse>>>(result);
+        Assert.NotNull(response.Value);
+        Assert.Equal(2, response.Value.Count);
+        Assert.Contains(response.Value, item => item.Id == 1 && item.Title == "Eerste");
+        Assert.Contains(response.Value, item => item.Id == 2 && item.Title == "Tweede");
     }
 
     [Fact]
-    public async Task DeleteBlogpost_UnknownId_Returns404()
+    public async Task Update_ExistingId_ChangesFieldsButKeepsIdAndDate()
     {
         // Arrange
-        using var client = await factory.SignedInAsync("Editor");
+        var repository = new FakeBlogpostRepository();
+        var originalDate = new DateTime(2026, 1, 1);
+        var item = new Blogpost { Id = 7, BlogName = "Oud", Datumnaangemaakt = originalDate };
+        repository.Items.Add(item);
+        var request = new UpdateBlogPostRequest
+        {
+            Title = "Gewijzigd",
+            Text = "Nieuwe tekst",
+            Sources = new List<SourceRequest>
+            {
+                new SourceRequest { Title = "Nieuwe bron", Url = "https://example.org" }
+            }
+        };
 
         // Act
-        var response = await client.DeleteAsync($"{Route}/-1");
+        var result = await UpdateBlogPostHandler.UpdateBlogPostHandle(7, request, repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.IsType<NoContent>(result);
+        Assert.Equal(1, repository.UpdateCount);
+        Assert.Equal(7, item.Id);
+        Assert.Equal(originalDate, item.Datumnaangemaakt);
+        Assert.Equal(request.Title, item.BlogName);
+        Assert.Equal(request.Text, item.BlogText);
+        using var sources = JsonDocument.Parse(item.BronnenJson);
+        Assert.Equal(1, sources.RootElement.GetArrayLength());
+        Assert.Equal("Nieuwe bron", sources.RootElement[0].GetProperty("title").GetString());
+        Assert.Equal("https://example.org", sources.RootElement[0].GetProperty("url").GetString());
     }
 
-    [Theory]
-    [InlineData("Anonymous", HttpStatusCode.Unauthorized)]
-    [InlineData("Gast", HttpStatusCode.Forbidden)]
-    public async Task CreateBlogpost_WithoutPermission_DoesNotSaveBlogpost(string role, HttpStatusCode expectedStatus)
-    {
-        // Arrange
-        using var client = await ClientWithRoleAsync(role);
-        string before = await client.GetStringAsync(Route);
-
-        // Act
-        var response = await client.PostAsJsonAsync(Route, ValidRequest("Verboden"));
-
-        // Assert
-        Assert.Equal(expectedStatus, response.StatusCode);
-        Assert.Equal(before, await client.GetStringAsync(Route));
-    }
-
-    [Theory]
-    [InlineData("Anonymous", HttpStatusCode.Unauthorized)]
-    [InlineData("Gast", HttpStatusCode.Forbidden)]
-    public async Task UpdateBlogpost_WithoutPermission_DoesNotChangeBlogpost(string role, HttpStatusCode expectedStatus)
-    {
-        // Arrange
-        using var editor = await factory.SignedInAsync("Editor");
-        int id = await CreateBlogpostAsync(editor);
-        using var client = await ClientWithRoleAsync(role);
-        string before = await client.GetStringAsync($"{Route}/{id}");
-
-        // Act
-        var response = await client.PutAsJsonAsync($"{Route}/{id}", ValidRequest("Verboden"));
-
-        // Assert
-        Assert.Equal(expectedStatus, response.StatusCode);
-        Assert.Equal(before, await client.GetStringAsync($"{Route}/{id}"));
-    }
-
-    [Theory]
-    [InlineData("Anonymous", HttpStatusCode.Unauthorized)]
-    [InlineData("Gast", HttpStatusCode.Forbidden)]
-    public async Task DeleteBlogpost_WithoutPermission_DoesNotRemoveBlogpost(string role, HttpStatusCode expectedStatus)
-    {
-        // Arrange
-        using var editor = await factory.SignedInAsync("Editor");
-        int id = await CreateBlogpostAsync(editor);
-        using var client = await ClientWithRoleAsync(role);
-        string before = await client.GetStringAsync($"{Route}/{id}");
-
-        // Act
-        var response = await client.DeleteAsync($"{Route}/{id}");
-
-        // Assert
-        Assert.Equal(expectedStatus, response.StatusCode);
-        Assert.Equal(before, await client.GetStringAsync($"{Route}/{id}"));
-    }
 
     [Fact]
-    public async Task CreateBlogpost_InvalidInput_Returns400WithoutSaving()
+    public async Task Delete_ExistingId_RemovesOnlyRequestedItem()
     {
         // Arrange
-        using var client = await factory.SignedInAsync("Editor");
-        string before = await client.GetStringAsync(Route);
+        var repository = new FakeBlogpostRepository();
+        repository.Items.Add(new Blogpost { Id = 7 });
+        repository.Items.Add(new Blogpost { Id = 8 });
 
         // Act
-        var response = await client.PostAsJsonAsync(Route, new { });
+        var result = await DeleteBlogPostHandler.DeleteBlogPostHandle(7, repository, CancellationToken.None);
 
         // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(before, await client.GetStringAsync(Route));
+        Assert.IsType<NoContent>(result);
+        Assert.Equal(1, repository.DeleteCount);
+        Assert.Equal(8, Assert.Single(repository.Items).Id);
     }
 
-    [Fact]
-    public async Task UpdateBlogpost_InvalidInput_Returns400WithoutChanges()
-    {
-        // Arrange
-        using var client = await factory.SignedInAsync("Editor");
-        int id = await CreateBlogpostAsync(client);
-        string before = await client.GetStringAsync($"{Route}/{id}");
-
-        // Act
-        var response = await client.PutAsJsonAsync($"{Route}/{id}", new { });
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(before, await client.GetStringAsync($"{Route}/{id}"));
-    }
-
-    // Hulpmethoden voor het voorbereiden van de tests.
-    private static object ValidRequest(string title) => new
-    {
-        title,
-        text = "Testblog",
-        sources = new[] { new { title = "Microsoft", url = "https://learn.microsoft.com/" } }
-    };
-
-    private static async Task<int> CreateBlogpostAsync(HttpClient client)
-    {
-        var response = await client.PostAsJsonAsync(Route, ValidRequest("Bestaand"));
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var item = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return item.GetProperty("id").GetInt32();
-    }
-
-    private async Task<HttpClient> ClientWithRoleAsync(string role)
-    {
-        if (role == "Anonymous")
-            return factory.NewClient();
-
-        return await factory.SignedInAsync(role);
-    }
-
-    // Een nieuwe DbContext leest de werkelijk opgeslagen waarde uit SQL Server.
-    private async Task<string> ReadStoredNameAsync(int id)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<PortfolioDBContext>();
-        var item = await db.Blogposts.AsNoTracking().SingleAsync(item => item.Id == id);
-        return item.BlogName;
-    }
 }

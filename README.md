@@ -164,19 +164,21 @@ Onze eigen JSON-endpoints controleren momenteel geen antiforgery-token. Vóór d
 
 ## Tests uitvoeren
 
-De tests zijn verdeeld over `AuthTests.cs` (accounts en rollen), `ProjectTests.cs` (projecten) en `BlogpostTests.cs` (blogposts). `PortfolioApiFactory.cs` regelt de gedeelde voorbereiding, zoals de testserver, tijdelijke database en testaccounts. Iedere testklasse krijgt een eigen testdatabase.
+De tests zijn verdeeld over `ProjectTests.cs`, `BlogpostTests.cs` en `AuthTests.cs`. Dit zijn unittests: ze roepen de handlers rechtstreeks aan, zonder HTTP-verzoeken, testserver of SQL Server. De testfactory en `IClassFixture` zijn verwijderd.
 
-`Portfolio.slnx` bevat de API en het afzonderlijke xUnit-project `OP_1_PORTFOLIO-SITE.UnitTests`. Ondanks de bestaande mapnaam zijn dit **HTTP-integratietests**: requests lopen via `WebApplicationFactory` door de echte routes, validatie, Identity, handlers en EF Core naar SQL Server.
+`Portfolio.slnx` bevat de API en het afzonderlijke xUnit-project `OP_1_PORTFOLIO-SITE.UnitTests`. Elke test heeft drie stappen: Arrange (voorbereiden), Act (handler aanroepen) en Assert (uitkomst controleren).
 
-Start SQL Server en stel de eerder beschreven user secret in. Voer vanuit de hoofdmap uit:
+Voer vanuit de hoofdmap uit. Docker, een draaiende API en user secrets zijn voor deze tests niet nodig:
 
 ```powershell
-dotnet test
+dotnet test Portfolio.slnx
 ```
 
-De SQL-gebruiker moet een testdatabase kunnen aanmaken en verwijderen. De tests gebruiken dezelfde server, maar een nieuwe database met de naam `PortfolioTests_<unieke code>`. Alle migraties worden daarop toegepast. Na afloop wordt alleen die eigen testdatabase verwijderd; `PortfolioDb` blijft behouden. Testaccounts krijgen tijdens de uitvoering willekeurige wachtwoorden.
+De handlers krijgen een `IProjectRepository` of `IBlogpostRepository`. Een interface beschrijft welke handelingen voor ophalen en opslaan beschikbaar zijn. In de echte API geeft dependency injection de handler een repository die EF Core en SQL Server gebruikt. In een test geven we zelf een fake repository met een gewone lijst mee. Dit is geen EF InMemory-database. Iedere test maakt zijn eigen lijst.
 
-De tests controleren alle tien CRUD-routes, registratie, login, publieke GET, beide toegestane rollen, 401/403, ongeldige invoer, onbekende ids en opnieuw inloggen na een rolwijziging. POST, PUT en DELETE worden ook gecontroleerd op hun effect op de gegevens. Arrange, Act en Assert staan bij de teststappen.
+De project- en blogtests controleren de tien CRUD-handlers: DTO-omzetting, lege lijsten, bestaande en onbekende ids, wijzigen met behoud van id en datum, en verwijderen. Ze controleren ook of de handler de repository vraagt om een wijziging op te slaan. De auth-tests controleren de omzetting van claims naar de huidige-gebruiker-DTO en de validatieregels op de registratie-DTO.
+
+Deze tests bewijzen niet dat SQL-opslag, routes, automatische HTTP-validatie, cookies, registratie/login of de 401/403-beveiliging samen werken. Dat werd door de eerdere integratietests getest. Controleer die volledige keten afzonderlijk via de website of Swagger. Een directe handleraanroep voert de autorisatie van het endpoint niet uit.
 
 ## Bronnen
 

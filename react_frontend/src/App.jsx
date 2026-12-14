@@ -23,15 +23,27 @@ function App() {
   useEffect(() => {
     let active = true
 
-    apiRequest('/auth/me')
-      .then(data => { if (active) setUser(data) })
-      .catch(error => {
-        if (active && error.status !== 401) setLoginError(error.message)
-      })
-      .finally(() => { if (active) setCheckingLogin(false) })
+  apiRequest('/auth/me')
+    .then(data => {
+      if (active) {
+        setUser(data)
+      }
+    })
+    .catch(error => {
+      if (active && error.status !== 401) {
+        setLoginError(error.message)
+      }
+    })
+    .finally(() => {
+      if (active) {
+        setCheckingLogin(false)
+      }
+    })
 
-    return () => { active = false }
-  }, [])
+  return () => {
+    active = false
+  }
+}, [])
 
   return (
     <>
